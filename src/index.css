@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    margin: 0;
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #F9F8F6;
+    color: #1A1A1A;
+}
+
+code, pre {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+h1, h2, h3, h4, h5, h6, .font-heading {
+    font-family: 'Work Sans', system-ui, sans-serif;
+}
+
+@layer base {
+    :root {
+        --background: 40 17% 97%;
+        --foreground: 0 0% 10%;
+        --card: 0 0% 100%;
+        --card-foreground: 0 0% 10%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 0 0% 10%;
+        --primary: 132 12% 33%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 40 14% 94%;
+        --secondary-foreground: 0 0% 10%;
+        --muted: 40 14% 94%;
+        --muted-foreground: 0 0% 36%;
+        --accent: 40 14% 94%;
+        --accent-foreground: 0 0% 10%;
+        --destructive: 4 50% 55%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 38 17% 87%;
+        --input: 38 17% 87%;
+        --ring: 132 12% 33%;
+        --radius: 0.5rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+@layer base {
+    [data-debug-wrapper="true"] {
+        display: contents !important;
+    }
+    [data-debug-wrapper="true"] > * {
+        margin-left: inherit;
+        margin-right: inherit;
+        margin-top: inherit;
+        margin-bottom: inherit;
+        padding-left: inherit;
+        padding-right: inherit;
+        padding-top: inherit;
+        padding-bottom: inherit;
+        column-gap: inherit;
+        row-gap: inherit;
+        gap: inherit;
+        border-left-width: inherit;
+        border-right-width: inherit;
+        border-top-width: inherit;
+        border-bottom-width: inherit;
+        border-left-style: inherit;
+        border-right-style: inherit;
+        border-top-style: inherit;
+        border-bottom-style: inherit;
+        border-left-color: inherit;
+        border-right-color: inherit;
+        border-top-color: inherit;
+        border-bottom-color: inherit;
+    }
+}
+
+.clinical-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: #5C5C5C;
+}
+
+@keyframes icu-blink {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(212, 163, 115, 0.7); }
+    50%      { opacity: 0.45; box-shadow: 0 0 0 6px rgba(212, 163, 115, 0); }
+}
+.status-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+.status-dot.icu  { background: #D4A373; animation: icu-blink 1.4s ease-in-out infinite; }
+.status-dot.death { background: #C25953; }
+.status-dot.recovered { background: #4A5D4E; }
