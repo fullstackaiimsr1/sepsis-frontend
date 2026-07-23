@@ -9,7 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Pencil } from "lucide-react";
 import { calculateSofa, sofaSeverityColor } from "@/lib/sofa";
 
 const IMMUNO_FIELDS = [
@@ -71,6 +71,44 @@ function emptyLabForm() {
   };
 }
 
+function toLocalInput(iso) {
+  if (!iso) return nowLocal();
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return nowLocal();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function labFormFromEntry(entry) {
+  return {
+    lab_time: toLocalInput(entry.lab_time),
+    procalcitonin: entry.procalcitonin ?? "",
+    c_reactive_protein: entry.c_reactive_protein ?? "",
+    wbc: entry.wbc ?? "",
+    neutrophil_count: entry.neutrophil_count ?? "",
+    lymphocyte_count: entry.lymphocyte_count ?? "",
+    platelets: entry.platelets ?? "",
+    hemoglobin: entry.hemoglobin ?? "",
+    inr: entry.inr ?? "",
+    creatinine: entry.creatinine ?? "",
+    bun: entry.bun ?? "",
+    bilirubin: entry.bilirubin ?? "",
+    albumin: entry.albumin ?? "",
+    sodium: entry.sodium ?? "",
+    potassium: entry.potassium ?? "",
+    chloride: entry.chloride ?? "",
+    total_co2: entry.total_co2 ?? "",
+    lactate: entry.lactate ?? "",
+    ph: entry.ph ?? "",
+    pao2: entry.pao2 ?? "",
+    paco2: entry.paco2 ?? "",
+    hco3: entry.hco3 ?? "",
+    infection_identified: entry.infection_identified ?? null,
+    infection_source: entry.infection_source || "",
+    infection_test: entry.infection_test || "",
+  };
+}
+
 function dayOfDate(dateStr, admissionTime) {
   if (!admissionTime || !dateStr) return null;
   const adm = new Date(admissionTime); const d = new Date(dateStr);
@@ -109,6 +147,7 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
 
   const [labForm, setLabForm] = useState(emptyLabForm());
   const [saving, setSaving] = useState(false);
+  const [editingLabId, setEditingLabId] = useState(null);
 
   // SOFA computed from ALL labs for the day + hourly for the day
   // Also include the in-progress form values as a "candidate" entry so user sees live updates
@@ -136,9 +175,15 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
         infection_source: labForm.infection_identified === true ? (labForm.infection_source || null) : null,
         infection_test: labForm.infection_identified === true ? (labForm.infection_test || null) : null,
       };
-      await api.post(`/patients/${encodeURIComponent(studyId)}/daily`, payload);
-      toast.success(`Day ${selectedDay} lab entry saved`);
+      if (editingLabId) {
+        await api.put(`/daily/${editingLabId}`, payload);
+        toast.success(`Day ${selectedDay} lab entry updated`);
+      } else {
+        await api.post(`/patients/${encodeURIComponent(studyId)}/daily`, payload);
+        toast.success(`Day ${selectedDay} lab entry saved`);
+      }
       setLabForm(emptyLabForm());
+      setEditingLabId(null);
       onChange();
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || e.message);
@@ -159,6 +204,15 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
   }
 
   function addNewDay() { setSelectedDay(Math.max(0, ...days) + 1); }
+  function startEditLab(entry) {
+    setSelectedDay(entry.study_day);
+    setEditingLabId(entry.id);
+    setLabForm(labFormFromEntry(entry));
+  }
+  function cancelLabEdit() {
+    setEditingLabId(null);
+    setLabForm(emptyLabForm());
+  }
 
   return (
     <div className="space-y-6">
@@ -227,7 +281,7 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
         ) : (
           <div className="space-y-3" data-testid="daily-labs-list">
             {labsForDay.map((l) => (
-              <LabEntryCard key={l.id} entry={l} onDelete={removeLab} />
+              <LabEntryCard key={l.id} entry={l} onDelete={removeLab} onEdit={startEditLab} />
             ))}
           </div>
         )}
@@ -237,11 +291,20 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
       <form onSubmit={addLab} className="bg-white border border-clinical-border rounded-lg p-8 space-y-8">
         <div>
           <div className="clinical-label">Tab 3 · Day {selectedDay}</div>
-          <h2 className="font-heading text-2xl mt-1">Add lab draw</h2>
+          <h2 className="font-heading text-2xl mt-1">
+            {editingLabId ? "Edit lab draw" : "Add lab draw"}
+          </h2>
           <p className="text-sm text-clinical-subtle mt-2">
             You can record multiple lab/ABG entries per day. SOFA uses the worst values across the day.
           </p>
         </div>
+        {editingLabId ? (
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" onClick={cancelLabEdit}>
+              Cancel edit
+            </Button>
+          </div>
+        ) : null}
 
         <div className="space-y-1.5 max-w-xs">
           <Label className="clinical-label">Lab time *</Label>
@@ -355,8 +418,8 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
 
         <Button type="submit" data-testid="daily-save" disabled={saving}
           className="bg-clinical-sage hover:bg-clinical-sageHover text-white">
-          <Plus size={16} className="mr-2" />
-          {saving ? "Saving…" : `Add lab entry to Day ${selectedDay}`}
+          {editingLabId ? <Pencil size={16} className="mr-2" /> : <Plus size={16} className="mr-2" />}
+          {saving ? "Saving…" : editingLabId ? `Update lab entry for Day ${selectedDay}` : `Add lab entry to Day ${selectedDay}`}
         </Button>
       </form>
 
@@ -368,8 +431,10 @@ export default function DailyAssessmentTab({ studyId, daily, pocus, hourly, admi
 function PocusSection({ studyId, selectedDay, entries, onChange }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
 
   function startNew() {
+    setEditingId(null);
     setDraft({
       pocus_datetime: nowLocal(),
       lung_findings: "",
@@ -383,7 +448,7 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
   async function save() {
     setSaving(true);
     try {
-      await api.post(`/patients/${encodeURIComponent(studyId)}/pocus`, {
+      const payload = {
         study_day: selectedDay,
         pocus_datetime: new Date(draft.pocus_datetime).toISOString(),
         lung_findings: draft.lung_findings || "",
@@ -391,9 +456,16 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
         ivc_collapsibility_index: toNumOrNull(draft.ivc_collapsibility_index),
         lvef_estimate: draft.lvef_estimate || null,
         rv_strain: !!draft.rv_strain,
-      });
-      toast.success("POCUS entry added");
+      };
+      if (editingId) {
+        await api.put(`/pocus/${editingId}`, payload);
+        toast.success("POCUS entry updated");
+      } else {
+        await api.post(`/patients/${encodeURIComponent(studyId)}/pocus`, payload);
+        toast.success("POCUS entry added");
+      }
       setDraft(null);
+      setEditingId(null);
       onChange();
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || e.message);
@@ -411,6 +483,18 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || e.message);
     }
+  }
+
+  function startEdit(entry) {
+    setEditingId(entry.id);
+    setDraft({
+      pocus_datetime: toLocalInput(entry.pocus_datetime),
+      lung_findings: entry.lung_findings || "",
+      ivc_diameter_max_cm: entry.ivc_diameter_max_cm ?? "",
+      ivc_collapsibility_index: entry.ivc_collapsibility_index ?? "",
+      lvef_estimate: entry.lvef_estimate || "",
+      rv_strain: !!entry.rv_strain,
+    });
   }
 
   return (
@@ -456,10 +540,16 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
                 <div className="text-sm">{p.lvef_estimate || "—"} {p.rv_strain ? "· RV+" : ""}</div>
               </div>
               <div className="md:col-span-1 flex items-start justify-end">
-                <button type="button" className="text-clinical-subtle hover:text-clinical-critical"
-                  onClick={() => remove(p.id)} data-testid={`pocus-delete-${p.id}`}>
-                  <Trash2 size={16} />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button type="button" className="text-clinical-subtle hover:text-clinical-sage p-2"
+                    onClick={() => startEdit(p)} data-testid={`pocus-edit-${p.id}`}>
+                    <Pencil size={16} />
+                  </button>
+                  <button type="button" className="text-clinical-subtle hover:text-clinical-critical p-2"
+                    onClick={() => remove(p.id)} data-testid={`pocus-delete-${p.id}`}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -515,12 +605,12 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <Button type="button" variant="outline" data-testid="pocus-cancel" onClick={() => setDraft(null)}>
+            <Button type="button" variant="outline" data-testid="pocus-cancel" onClick={() => { setDraft(null); setEditingId(null); }}>
               Cancel
             </Button>
             <Button type="button" data-testid="pocus-save" onClick={save} disabled={saving}
               className="bg-clinical-sage hover:bg-clinical-sageHover text-white">
-              {saving ? "Saving…" : "Save POCUS"}
+              {saving ? "Saving…" : editingId ? "Update POCUS" : "Save POCUS"}
             </Button>
           </div>
         </div>
@@ -530,7 +620,7 @@ function PocusSection({ studyId, selectedDay, entries, onChange }) {
 }
 
 
-function LabEntryCard({ entry: l, onDelete }) {
+function LabEntryCard({ entry: l, onDelete, onEdit }) {
   const [expanded, setExpanded] = React.useState(false);
   const dt = new Date(l.lab_time);
   const v = (key, suffix = "") =>
@@ -565,21 +655,31 @@ function LabEntryCard({ entry: l, onDelete }) {
             {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </span>
           <div className="flex-1">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
               <div>
                 <div className="clinical-label">Lab draw</div>
                 <div className="font-mono text-sm font-medium">
                   {dt.toLocaleDateString()} {dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </div>
               </div>
-              <button
-                type="button"
-                data-testid={`daily-lab-delete-${l.id}`}
-                onClick={(e) => { e.stopPropagation(); onDelete(l.id); }}
-                className="text-clinical-subtle hover:text-clinical-critical"
-              >
-                <Trash2 size={14} />
-              </button>
+              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                <button
+                  type="button"
+                  data-testid={`daily-lab-edit-${l.id}`}
+                  onClick={(e) => { e.stopPropagation(); onEdit(l); }}
+                  className="text-clinical-subtle hover:text-clinical-sage p-1"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  data-testid={`daily-lab-delete-${l.id}`}
+                  onClick={(e) => { e.stopPropagation(); onDelete(l.id); }}
+                  className="text-clinical-subtle hover:text-clinical-critical p-1"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
 
             {/* Summary row: CBC + Lactate + ABG */}

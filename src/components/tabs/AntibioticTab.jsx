@@ -327,7 +327,7 @@ function AntibioticCard({ abx, onModify, onStop, onReload }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {isActive && (
             <>
               <Button type="button" variant="outline" size="sm"
