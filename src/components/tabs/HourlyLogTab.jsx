@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Trash2, Plus, X, LineChart as LineChartIcon } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Trash2, Plus, X, LineChart as LineChartIcon, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { fToC } from "@/lib/news";
 import {
@@ -34,8 +35,47 @@ function emptyForm() {
     urine_output_ml_hr: "",
     intake_fluid_ml_hr: "",
     intake_feed_ml_hr: "",
+    other_notes: "",
     vaso_ne_dose: "", vaso_adr_dose: "", vaso_vasopressin_dose: "",
     vaso_dopamine_dose: "", vaso_dobutamine_dose: "",
+  };
+}
+
+function toLocalInput(iso) {
+  if (!iso) return emptyForm().log_time;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return emptyForm().log_time;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formFromEntry(entry) {
+  return {
+    log_time: toLocalInput(entry.log_time),
+    heart_rate: entry.heart_rate ?? "",
+    systolic_bp: entry.systolic_bp ?? "",
+    diastolic_bp: entry.diastolic_bp ?? "",
+    map: entry.map ?? "",
+    map_override: entry.map != null,
+    resp_rate: entry.resp_rate ?? "",
+    temp_f: entry.temp_f ?? "",
+    spo2: entry.spo2 ?? "",
+    gcs: entry.gcs ?? "",
+    mech_vent: !!entry.mech_vent,
+    on_o2_supplement: !!entry.on_o2_supplement,
+    vent_mode: entry.vent_mode || "",
+    fio2: entry.fio2 ?? "",
+    peep: entry.peep ?? "",
+    p_peak: entry.p_peak ?? "",
+    urine_output_ml_hr: entry.urine_output_ml_hr ?? "",
+    intake_fluid_ml_hr: entry.intake_fluid_ml_hr ?? "",
+    intake_feed_ml_hr: entry.intake_feed_ml_hr ?? "",
+    other_notes: entry.other_notes || "",
+    vaso_ne_dose: entry.vaso_ne_dose ?? "",
+    vaso_adr_dose: entry.vaso_adr_dose ?? "",
+    vaso_vasopressin_dose: entry.vaso_vasopressin_dose ?? "",
+    vaso_dopamine_dose: entry.vaso_dopamine_dose ?? "",
+    vaso_dobutamine_dose: entry.vaso_dobutamine_dose ?? "",
   };
 }
 
@@ -50,6 +90,7 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
   const [saving, setSaving] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [windowHrs, setWindowHrs] = useState("24");
+  const [editingId, setEditingId] = useState(null);
 
   // Auto MAP
   const autoMap = useMemo(() => {
@@ -100,15 +141,22 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
         urine_output_ml_hr: toNumOrNull(form.urine_output_ml_hr),
         intake_fluid_ml_hr: toNumOrNull(form.intake_fluid_ml_hr),
         intake_feed_ml_hr: toNumOrNull(form.intake_feed_ml_hr),
+        other_notes: form.other_notes?.trim() || "",
         vaso_ne_dose: toNumOrNull(form.vaso_ne_dose),
         vaso_adr_dose: toNumOrNull(form.vaso_adr_dose),
         vaso_vasopressin_dose: toNumOrNull(form.vaso_vasopressin_dose),
         vaso_dopamine_dose: toNumOrNull(form.vaso_dopamine_dose),
         vaso_dobutamine_dose: toNumOrNull(form.vaso_dobutamine_dose),
       };
-      await api.post(`/patients/${encodeURIComponent(studyId)}/hourly`, payload);
-      toast.success("Hourly entry added");
+      if (editingId) {
+        await api.put(`/hourly/${editingId}`, payload);
+        toast.success("Hourly entry updated");
+      } else {
+        await api.post(`/patients/${encodeURIComponent(studyId)}/hourly`, payload);
+        toast.success("Hourly entry added");
+      }
       setForm(emptyForm());
+      setEditingId(null);
       onChange();
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || e.message);
@@ -126,6 +174,17 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || e.message);
     }
+  }
+
+  function startEdit(entry) {
+    setEditingId(entry.id);
+    setSelectedId(entry.id);
+    setForm(formFromEntry(entry));
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(emptyForm());
   }
 
   return (
@@ -159,6 +218,14 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
                   </div>
                   <button
                     type="button"
+                    onClick={(e) => { e.stopPropagation(); startEdit(h); }}
+                    className="text-clinical-subtle hover:text-clinical-sage opacity-0 group-hover:opacity-100 transition-opacity"
+                    data-testid={`edit-hourly-${h.id}`}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={(e) => { e.stopPropagation(); remove(h.id); }}
                     className="text-clinical-subtle hover:text-clinical-critical opacity-0 group-hover:opacity-100 transition-opacity"
                     data-testid={`delete-hourly-${h.id}`}
@@ -181,8 +248,15 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
           <div className="mb-6 flex items-center justify-between">
             <div>
               <div className="clinical-label">Tab 2</div>
-              <h2 className="font-heading text-2xl mt-1">New Hourly Clinical Log</h2>
+              <h2 className="font-heading text-2xl mt-1">
+                {editingId ? "Edit Hourly Clinical Log" : "New Hourly Clinical Log"}
+              </h2>
             </div>
+            {editingId ? (
+              <Button type="button" variant="outline" onClick={cancelEdit}>
+                Cancel edit
+              </Button>
+            ) : null}
           </div>
 
           <form onSubmit={submit} className="space-y-8">
@@ -373,10 +447,24 @@ export default function HourlyLogTab({ studyId, hourly, onChange }) {
               </div>
             </section>
 
+            <section>
+              <div className="font-heading text-lg mb-3 pb-2 border-b border-clinical-border">Other</div>
+              <div className="space-y-1.5">
+                <Label className="clinical-label">Surgery / procedure notes</Label>
+                <Textarea
+                  data-testid="hourly-other-notes"
+                  rows={3}
+                  placeholder="e.g. Patient in surgery from 14:00 to 16:30 for source control"
+                  value={form.other_notes}
+                  onChange={(e) => setForm({ ...form, other_notes: e.target.value })}
+                />
+              </div>
+            </section>
+
             <Button type="submit" data-testid="hourly-submit" disabled={saving}
               className="bg-clinical-sage hover:bg-clinical-sageHover text-white">
-              <Plus size={16} className="mr-2" />
-              {saving ? "Saving…" : "Add hourly entry"}
+              {editingId ? <Pencil size={16} className="mr-2" /> : <Plus size={16} className="mr-2" />}
+              {saving ? "Saving…" : editingId ? "Update hourly entry" : "Add hourly entry"}
             </Button>
           </form>
         </div>
@@ -629,6 +717,15 @@ function SelectedEntryCard({ entry, onClose }) {
           <div className="clinical-label mb-2 text-clinical-sage">Intake / Output</div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 text-sm">
             <Cell label="Urine output" value={entry.urine_output_ml_hr} suffix="mL/hr" />
+            <Cell label="Fluid intake" value={entry.intake_fluid_ml_hr} suffix="mL/hr" />
+            <Cell label="Feed intake" value={entry.intake_feed_ml_hr} suffix="mL/hr" />
+          </div>
+        </section>
+
+        <section>
+          <div className="clinical-label mb-2 text-clinical-sage">Other</div>
+          <div className="text-sm whitespace-pre-wrap">
+            {entry.other_notes || <span className="text-clinical-subtle">—</span>}
           </div>
         </section>
       </div>
