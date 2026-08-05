@@ -223,6 +223,7 @@ export default function OutcomesTab({ studyId, outcomes, daily, hourly, admissio
               <SelectContent>
                 <SelectItem value="Recovered">Recovered</SelectItem>
                 <SelectItem value="Death">Death</SelectItem>
+                <SelectItem value="Transferred">Transferred</SelectItem>
               </SelectContent>
             </Select>
           </div>
