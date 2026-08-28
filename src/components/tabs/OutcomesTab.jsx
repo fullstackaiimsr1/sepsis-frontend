@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { Activity, AlertTriangle } from "lucide-react";
 import { calculateSofa } from "@/lib/sofa";
+import { formatValue } from "../../constants/testIds/home";
 
 function toLocalInput(iso) {
   if (!iso) return "";
@@ -99,6 +100,16 @@ export default function OutcomesTab({ studyId, outcomes, daily, hourly, admissio
     setForm((f) => ({ ...f, sepsis_onset_time: toLocalInput(autoSepsis.time) }));
     toast.success("Copied auto-detected onset to physician field");
   }
+
+  // Outcome object data tranceformed into an array
+  const outcomesArray = outcomes
+    ? Object.entries(outcomes)
+      .filter(([key]) => key !== "id")
+      .map(([key, value]) => ({
+        name: key.replace(/_/g, " "),
+        value: formatValue(value)
+      }))
+    : [];
 
   return (
     <div className="bg-white border border-clinical-border rounded-lg p-8 max-w-4xl">
@@ -190,6 +201,36 @@ export default function OutcomesTab({ studyId, outcomes, daily, hourly, admissio
           </div>
         </div>
       </section>
+
+      {/* --- Outcome entries --- */}
+      {outcomesArray.length > 0 && (
+        <section className="mb-8">
+          <div className="font-heading text-lg mb-3 pb-2 border-b border-clinical-border">
+            Outcome Entries
+          </div>
+          <div className="bg-white border border-clinical-border rounded-lg p-6">
+            {outcomesArray.length > 0
+              ? <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <div className="mt-3 flex flex-col gap-2 text-sm">
+                    {outcomesArray?.map((item) => (
+                      <div key={item.name} className="flex flex-wrap items-baseline gap-2">
+                        <span className="clinical-label font-medium capitalize">
+                          {item.name} :
+                        </span>
+                        <span className="text-xs text-gray-900 dark:text-gray-100 whitespace-pre-line">
+                          {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              : <div className="text-sm text-clinical-subtle py-3">No Outcome details recorded yet for this day.</div>
+            }
+          </div>
+        </section>
+      )}
 
       <form onSubmit={submit} className="space-y-6">
         <div className="space-y-2">

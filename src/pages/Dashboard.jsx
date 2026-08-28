@@ -392,6 +392,7 @@ export default function Dashboard() {
                 const outcome = p.icu_outcome;
                 const dotClass = outcome === "Death" ? "death" : outcome === "Recovered" ? "recovered" : "icu";
                 const dotLabel = outcome === "Death" ? "Deceased" : outcome === "Recovered" ? `Recovered${p.recovered_ward ? " · " + p.recovered_ward : ""}` : "In ICU";
+                const icuDays = p?.icu_days_stay ? p?.icu_days_stay : daysIn(p?.admission_time);
                 return (
                 <TableRow
                   key={p.study_id}
@@ -413,7 +414,7 @@ export default function Dashboard() {
                   <TableCell>{p.gender}</TableCell>
                   <TableCell className="max-w-xs truncate text-clinical-subtle">{p.admission_diagnosis || "—"}</TableCell>
                   <TableCell className="text-xs">{(p.comorbidities || []).join(", ") || "—"}</TableCell>
-                  <TableCell className="font-mono">{daysIn(p.admission_time)}</TableCell>
+                  <TableCell className="font-mono">{icuDays}</TableCell>
                   <TableCell>
                     <Button
                       variant="ghost"
