@@ -258,7 +258,7 @@ export default function Dashboard() {
     a.click();
     a.remove();
   }
-
+  
   return (
     <div className="min-h-screen bg-clinical-bg">
       <header className="border-b border-clinical-border bg-white">
@@ -378,6 +378,7 @@ export default function Dashboard() {
                 <TableHead className="clinical-label">Diagnosis</TableHead>
                 <TableHead className="clinical-label">Comorbidities</TableHead>
                 <TableHead className="clinical-label">ICU Day</TableHead>
+                <TableHead className="clinical-label">ICU Outcome</TableHead>
                 <TableHead></TableHead>
               </TableRow>
             </TableHeader>
@@ -389,9 +390,9 @@ export default function Dashboard() {
                   No patients yet. Click "Enroll Patient" to add the first record.
                 </TableCell></TableRow>
               ) : patients.map((p, i) => {
-                const outcome = p.icu_outcome;
-                const dotClass = outcome === "Death" ? "death" : outcome === "Recovered" ? "recovered" : "icu";
-                const dotLabel = outcome === "Death" ? "Deceased" : outcome === "Recovered" ? `Recovered${p.recovered_ward ? " · " + p.recovered_ward : ""}` : "In ICU";
+                const outcome = p.icu_outcome?.toLowerCase();
+                const dotClass = outcome === "death" ? "death" : outcome === "recovered" ? "recovered" : outcome === "lama" ? "lama" : "icu";
+                const dotLabel = outcome === "death" ? "Deceased" : outcome === "recovered" ? `Recovered${p.recovered_ward ? " · " + p.recovered_ward : ""}` : outcome === "lama" ? "Lama" :  "In ICU";
                 const icuDays = p?.icu_days_stay ? p?.icu_days_stay : daysIn(p?.admission_time);
                 return (
                 <TableRow
@@ -415,6 +416,7 @@ export default function Dashboard() {
                   <TableCell className="max-w-xs truncate text-clinical-subtle">{p.admission_diagnosis || "—"}</TableCell>
                   <TableCell className="text-xs">{(p.comorbidities || []).join(", ") || "—"}</TableCell>
                   <TableCell className="font-mono">{icuDays}</TableCell>
+                  <TableCell>{outcome || "—"}</TableCell>
                   <TableCell>
                     <Button
                       variant="ghost"

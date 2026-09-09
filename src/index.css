@@ -108,3 +108,4 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 .status-dot.icu  { background: #D4A373; animation: icu-blink 1.4s ease-in-out infinite; }
 .status-dot.death { background: #C25953; }
 .status-dot.recovered { background: #4A5D4E; }
+.status-dot.lama { background: #D4A373; }
